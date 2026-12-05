@@ -19,6 +19,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,14 +32,14 @@ import androidx.compose.ui.unit.sp
 import com.example.clockV2.ui.main.MainViewModel
 import com.example.clockV2.ui.main.state.ClockUiEvent
 import com.example.clockV2.ui.theme.BorderColor
+import kotlin.math.roundToInt
 
 
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
     onClose : () -> Unit,
-    onFontsClick : () -> Unit,
-    onFontSizeClick : () -> Unit
+    onFontsClick : () -> Unit
 ) {
 
     val uiState by viewModel.uiState.collectAsState()
@@ -54,11 +55,11 @@ fun SettingsScreen(
         if (isPortrait)
         {
             fractionW = 1f
-            fractionH = 0.35f
+            fractionH = 0.60f
         } else
         {
             fractionW = 0.5f
-            fractionH = 0.8f
+            fractionH = 0.92f
         }
         Card(modifier = Modifier
             .fillMaxWidth(fractionW).fillMaxHeight(fractionH)
@@ -129,10 +130,62 @@ fun SettingsScreen(
                     disabledContentColor = Color.Transparent,
                     containerColor = Color.DarkGray
                 ),
-                onClick = {
-                    onFontSizeClick()
-                    viewModel.onEvent(ClockUiEvent.ToggleData)
-                }) {
+                onClick = { viewModel.onEvent(ClockUiEvent.ToggleEcoMode) }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = uiState.isEcoMode,
+                        onCheckedChange = { viewModel.onEvent(ClockUiEvent.ToggleEcoMode) }
+                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Text("Режим ЭКО (сниженная яркость)", fontSize = 18.sp)
+                    }
+                }
+            }
+            if (uiState.isEcoMode) {
+                Text(
+                    text = "В режиме ЭКО автоматическая смена шрифта отключена для экономии энергии.",
+                    color = Color.LightGray,
+                    fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Яркость ЭКО: ${uiState.ecoBrightness}%",
+                color = Color.White,
+                fontSize = 18.sp,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Slider(
+                value = uiState.ecoBrightness.toFloat(),
+                onValueChange = { value ->
+                    viewModel.onEvent(ClockUiEvent.EcoBrightnessChange(value.roundToInt()))
+                },
+                valueRange = 5f..50f,
+                steps = 44,
+                enabled = uiState.isEcoMode,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(6.dp))
+            Button(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                border = BorderStroke(2.dp, color = BorderColor),
+                colors = ButtonColors(
+                    contentColor = Color.White,
+                    disabledContainerColor = Color.Transparent,
+                    disabledContentColor = Color.Transparent,
+                    containerColor = Color.DarkGray
+                ),
+                onClick = { viewModel.onEvent(ClockUiEvent.ToggleData) }) {
 
                 Row(modifier = Modifier.fillMaxWidth(),
                     Arrangement.Center,

@@ -14,7 +14,7 @@ import com.example.clockV2.ui.main.state.ClockUiState
 import com.example.clockV2.ui.theme.availableFonts
 import com.example.clockV2.ui.theme.led2
 import dagger.hilt.android.lifecycle.HiltViewModel
-import jakarta.inject.Inject
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +41,8 @@ class MainViewModel @Inject constructor(
             textColor = Color.White,
             isDate = true,
             isSecond = true,
+            isEcoMode = false,
+            ecoBrightness = 22,
             fontFamily = led2,
             availableFont = availableFonts,
             isAutoChangeFont = false,
@@ -86,6 +88,8 @@ class MainViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 isSecond = settings.isSecond,
+                isEcoMode = settings.isEcoMode,
+                ecoBrightness = settings.ecoBrightness,
                 isDate = settings.isDate,
                 textSize = settings.textSize,
                 textColor = settings.textColor,
@@ -96,13 +100,14 @@ class MainViewModel @Inject constructor(
             )
         }
         CalculateICF()
+        updateTime()
     }
 
     private fun startSettingsObservation() {
         viewModelScope.launch {
             settingsRepository.settingsFlow.collect { settings ->
                 applySettings(settings)
-                if (uiState.value.isAutoChangeFont) {
+                if (uiState.value.isAutoChangeFont && !uiState.value.isEcoMode) {
                     startFontChangeTimer()
                 } else {
                     stopFontChangeTimer()
@@ -116,9 +121,20 @@ class MainViewModel @Inject constructor(
         timeUpdateJob?.cancel()
 
         timeUpdateJob = viewModelScope.launch {
+            var lastDateMinute = System.currentTimeMillis() / 60_000L
             while (isActive) {
                 updateTime()
-                delay(1000) // Обновляем каждую секунду
+                val showSeconds = _uiState.value.isSecond
+                val interval = if (showSeconds) 1_000L else 60_000L
+                val now = System.currentTimeMillis()
+                val currentDateMinute = now / 60_000L
+                if (currentDateMinute != lastDateMinute) {
+                    updateDate()
+                    lastDateMinute = currentDateMinute
+                }
+                // Синхронизируем обновление с границей секунды или минуты.
+                val delayToNextTick = interval - (now % interval)
+                delay(delayToNextTick)
             }
         }
     }
@@ -172,6 +188,26 @@ class MainViewModel @Inject constructor(
                 val newValue = !_uiState.value.isSecond
                 _uiState.update { it.copy(isSecond = newValue) }
                 updateTime()
+                startTimeUpdates()
+                saveSettings()
+            }
+
+            is ClockUiEvent.EcoBrightnessChange -> {
+                val brightness = event.brightness.coerceIn(5, 50)
+                _uiState.update { it.copy(ecoBrightness = brightness) }
+                saveSettings()
+            }
+
+            ClockUiEvent.ToggleEcoMode -> {
+                val newValue = !_uiState.value.isEcoMode
+                _uiState.update { it.copy(isEcoMode = newValue) }
+                updateTime()
+                startTimeUpdates()
+                if (newValue) {
+                    stopFontChangeTimer()
+                } else if (_uiState.value.isAutoChangeFont) {
+                    startFontChangeTimer()
+                }
                 saveSettings()
             }
 
@@ -186,7 +222,7 @@ class MainViewModel @Inject constructor(
                 val newValue = !_uiState.value.isAutoChangeFont
                 _uiState.update { it.copy(isAutoChangeFont = newValue) }
                 // Останавливаем или запускаем таймер при изменении состояния
-                if (newValue) {
+                if (newValue && !_uiState.value.isEcoMode) {
                     startFontChangeTimer()
                 } else {
                     stopFontChangeTimer()
@@ -222,9 +258,9 @@ class MainViewModel @Inject constructor(
     private fun startFontChangeTimerObservation() {
         viewModelScope.launch {
             _uiState.collect { state ->
-                if (state.isAutoChangeFont && fontChangeTimer == null) {
+                if (state.isAutoChangeFont && !state.isEcoMode && fontChangeTimer == null) {
                     startFontChangeTimer()
-                } else if (!state.isAutoChangeFont && fontChangeTimer != null) {
+                } else if ((!state.isAutoChangeFont || state.isEcoMode) && fontChangeTimer != null) {
                     stopFontChangeTimer()
                 }
             }
@@ -242,7 +278,7 @@ class MainViewModel @Inject constructor(
         fontChangeTimer = viewModelScope.launch {
             while (true) {
                 delay(fontChangeInterval)
-                if (_uiState.value.isAutoChangeFont) {
+                if (_uiState.value.isAutoChangeFont && !_uiState.value.isEcoMode) {
                     autoChangeFont()
                 } else {
                     break // Выходим из цикла, если автосмена отключена
@@ -272,6 +308,8 @@ class MainViewModel @Inject constructor(
             settingsRepository.updateSettings(
                 ClockSettings(
                     isSecond = _uiState.value.isSecond,
+                    isEcoMode = _uiState.value.isEcoMode,
+                    ecoBrightness = _uiState.value.ecoBrightness,
                     isDate = _uiState.value.isDate,
                     textSize = _uiState.value.textSize,
                     textColor = _uiState.value.textColor,

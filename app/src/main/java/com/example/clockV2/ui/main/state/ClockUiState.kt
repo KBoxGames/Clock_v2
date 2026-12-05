@@ -11,13 +11,15 @@ data class ClockUiState(
     val dataScreen: String? = null,
     val isSecond: Boolean = true,
     val isDate: Boolean = false,
+    val isEcoMode: Boolean = false,
+    val ecoBrightness: Int = 22,
     val textSize: TextUnit = 150.sp,
     val textColor: Color = Color.Green,
     val fontFamily: FontFamily = FontFamily.SansSerif,
     val availableFont: List<Pair<FontFamily, String>> = emptyList(),
     val isAutoChangeFont: Boolean = false,
     val isMaxSizeText: Boolean = false,
-    val intervalChangeFont: Pair<Int,Int>,
+    val intervalChangeFont: Pair<Int,Int> = Pair(0, 1),
     val isLoading: Boolean = false
 )
 

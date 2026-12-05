@@ -2,6 +2,7 @@
 package com.example.clockV2.ui.main.textUtilits
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,43 +44,42 @@ fun DynamicText(
     isShowDate: Boolean,
     offset : Float = 0f
 ) {
-    var currentSize by remember(maxTextSize) { mutableStateOf(maxTextSize) }
-    var timeOverflow by remember { mutableStateOf(false) }  // Переполнение времени (выходит за рамки экрана)
-    var dateOverflow by remember { mutableStateOf(false) }  // Переполнение Даты
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth(0.95f),
+        contentAlignment = Alignment.Center
+    ) {
+        // Размер доступной области входит в ключи пересчёта:
+        // при повороте устройства шрифт подбирается заново и может увеличиться.
+        val availableWidth = maxWidth
+        val availableHeight = maxHeight
 
+        // Состояние размера привязано к геометрии доступной области.
+        // При повороте экрана Compose сразу создаёт состояние для новых размеров,
+        // не ожидая следующего обновления времени или другого события.
+        var currentSize by remember(
+            maxTextSize, availableWidth, availableHeight, textTime.length, textDate, isShowDate
+        ) { mutableStateOf(maxTextSize) }
+        var timeOverflow by remember(
+            availableWidth, availableHeight, textTime.length, textDate, isShowDate
+        ) { mutableStateOf(false) }
+        var dateOverflow by remember(
+            availableWidth, availableHeight, textTime.length, textDate, isShowDate
+        ) { mutableStateOf(false) }
 
-    // Сбрасываем переполнение даты при скрытии
-
-    LaunchedEffect(maxTextSize) {
-        currentSize = maxTextSize
-    }
-
-    LaunchedEffect(isShowDate) {
-        if (!isShowDate) dateOverflow = false
-    }
-
-    // Обрабатываем переполнение
-    LaunchedEffect(maxTextSize, timeOverflow, dateOverflow) {
-        if (timeOverflow || dateOverflow) {
-            val newSize = currentSize * 0.95f
-            if (newSize > 1.sp) {
-                currentSize = newSize
+        // Уменьшаем размер только при реальном переполнении.
+        LaunchedEffect(maxTextSize, availableWidth, availableHeight, timeOverflow, dateOverflow) {
+            if ((timeOverflow || dateOverflow) && currentSize > 1.sp) {
+                currentSize = (currentSize.value * 0.95f).sp
                 timeOverflow = false
                 dateOverflow = false
             }
-        } else {
-            currentSize = maxTextSize
         }
-    }
-    // Форматирование текста с разным размером для часов/минут и секунд
-    val formattedText = remember(textTime, currentSize) {
-        formatText(textTime, currentSize, 0.3f)
-    }
 
-    Box(modifier = Modifier.fillMaxWidth(0.95f), contentAlignment = Alignment.Center) {
+        val formattedText = remember(textTime, currentSize) {
+            formatText(textTime, currentSize, 0.3f)
+        }
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = formattedText,
                 color = colorText,
@@ -88,10 +88,10 @@ fun DynamicText(
                 textAlign = TextAlign.Center,
                 softWrap = false,
                 onTextLayout = { textLayoutResult ->
-                    timeOverflow = textLayoutResult.didOverflowWidth || textLayoutResult.didOverflowHeight  // Проверка на переполнение по ширине и высоте
+                    timeOverflow =
+                        textLayoutResult.didOverflowWidth || textLayoutResult.didOverflowHeight
                 }
             )
-
 
             if (isShowDate && textDate != null) {
                 Text(
@@ -100,14 +100,15 @@ fun DynamicText(
                     style = style.copy(fontFamily = FontFamily.SansSerif),
                     textAlign = TextAlign.Center,
                     softWrap = false,
-                    fontSize = currentSize * 0.15f, // Размер шрифта даты меньше основного
+                    fontSize = currentSize * 0.15f,
                     onTextLayout = { textLayoutResult ->
-                        dateOverflow = textLayoutResult.didOverflowWidth || textLayoutResult.didOverflowHeight
+                        dateOverflow =
+                            textLayoutResult.didOverflowWidth || textLayoutResult.didOverflowHeight
                     }
                 )
             }
 
-            Spacer(Modifier.height(offset.dp)) // Отступ для адаптации под ориентацию
+            Spacer(Modifier.height(offset.dp))
         }
     }
 }
