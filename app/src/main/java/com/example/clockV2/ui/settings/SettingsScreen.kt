@@ -148,6 +148,14 @@ fun SettingsScreen(
                     }
                 }
             }
+            if (uiState.isEcoMode) {
+                Text(
+                    text = "В режиме ЭКО автоматическая смена шрифта отключена для экономии энергии.",
+                    color = Color.LightGray,
+                    fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Яркость ЭКО: ${uiState.ecoBrightness}%",
