@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,16 +68,29 @@ fun MainScreen(viewModel: MainViewModel) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
 
-    DisposableEffect(activity, uiState.isEcoMode, uiState.ecoBrightness) {
-        val window = activity?.window
-        val originalBrightness = window?.attributes?.screenBrightness
-        if (window != null && uiState.isEcoMode) {
+    // Сохраняем исходную яркость окна один раз, до применения режима ЭКО.
+    // Значение -1f означает, что приложение использует системную яркость.
+    val originalBrightness = remember(activity) {
+        activity?.window?.attributes?.screenBrightness ?: -1f
+    }
+
+    // Применяем яркость после каждого обновления состояния Compose.
+    SideEffect {
+        activity?.window?.let { window ->
             window.attributes = window.attributes.apply {
-                screenBrightness = uiState.ecoBrightness / 100f
+                screenBrightness = if (uiState.isEcoMode) {
+                    (uiState.ecoBrightness.coerceIn(5, 50) / 100f)
+                } else {
+                    originalBrightness
+                }
             }
         }
+    }
+
+    // При уничтожении MainScreen возвращаем исходную яркость окна.
+    DisposableEffect(activity) {
         onDispose {
-            if (window != null && uiState.isEcoMode && originalBrightness != null) {
+            activity?.window?.let { window ->
                 window.attributes = window.attributes.apply {
                     screenBrightness = originalBrightness
                 }
